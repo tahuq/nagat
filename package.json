@@ -1,0 +1,5 @@
+{
+  "name": "nagat",
+  "version": "0.1.0",
+  "description": "Xxe guard checks for XML documents (typescript, single file, no dependencies)"
+}
