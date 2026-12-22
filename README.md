@@ -1,102 +1,103 @@
-# nagat
+# qalur
 
-A tiny TypeScript checker: xxe guard for XML documents, readable in one sitting.
+Tracing plus-tags in mail addresses and headers is what qalur does, needing neither setup files nor outside libraries.
 
-Xxe guard checks for XML documents (typescript, single file, no dependencies)
+qalur: Python helper following the + part of addresses in mail headers
 
-## Documentation
 
-- [Usage](./USAGE.md)
-- [Design](./DESIGN.md)
+## Further material
 
-## The problem
+- [How to operate it](./USAGE.md) - invocation, switches, status values
+- [Design rationale](./DESIGN.md) - boundaries and report shape
+- [Answers](./FAQ.md) - on tracing plus tags
+- [What changed](./CHANGELOG.md) - notes for every version
+- [Demo files](./EXAMPLES.md) - inputs next to output
+- [Built versions](../../releases) along with a [wiki](../../wiki)
 
-Edge cases drive this project. Example one: CDATA sections and escaped text are equivalent after parsing. Example two: attribute order is not significant, so canonical form needs sorting.
-
-## Setup
-
-```sh
-npm install github:tahuq/nagat
-```
-
-Zero dependencies; requires Node 20 or newer.
-
-## Quick start
+## Installation
 
 ```sh
-npx nagat sample.xml
+pip install git+https://github.com/gomyx/qalur
 ```
 
-From code:
+It is one module using nothing beyond what Python ships. Any interpreter from 3.10 up will do.
 
-```ts
-import { run } from "./index";
+## Invocation
 
-process.exitCode = run(["--stop", "sample.xml"]);
+```sh
+python -m qalur sample.email
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Calling it from a program:
 
-## Command-line options
+```python
+import main
 
-| Option | Effect |
+status = main.run(["--format ndjson", "inbox.email"])
+raise SystemExit(status)
+```
+
+Exit codes: 0 clean, 1 findings, 2 unreadable input.
+
+## Flags
+
+| Switch | What happens |
 |---|---|
-| `--from-stdin` | take input on standard input |
-| `--json` | emit a JSON array of findings |
-| `--stop` | halt after the first failing check |
-| `--apply` | write fixes to a new file |
-| `--first N` | check only the first N elements |
+| `--fail-fast` | quit on encountering the earliest problem |
+| `--limit N` | examine no more than N mailboxes |
+| `--silent` | print nothing and use the status value |
+| `--write` | emit a fixed duplicate named <input>.fixed |
 
-## Checks
+## Why bother
 
-- External entities can read local files if the parser resolves them (XXE).
-- Namespace prefixes are arbitrary; only the URI identifies the namespace.
-- Whitespace between elements may or may not be significant.
-- An XML declaration's encoding must match the actual bytes.
+People tend to think this is a settled matter. Far from it: correct form proves nothing regarding a real inbox, and any human name containing a comma needs quotation marks.
 
-## Common questions
+## What it catches
 
-**Why not a full framework?**
-This is meant to be dropped into a script without adding a dependency tree.
+- Folding is required so that no header row exceeds 998 characters.
+- The local part is case-sensitive by spec but almost never in practice.
+- Tagging with user+label works at many mail hosts, not every one.
 
-**Same input, same output?**
-Yes, byte for byte.
+## Asked and answered
 
-**Large inputs?**
-It reads elements incrementally, so memory use stays low.
+**Can it sit in a shell pipeline?**
+Mostly that is how it gets used. Branch on the status value or read the NDJSON records.
+
+**What is the point of a single module?**
+Copying it into your repository is easy, and reading it through takes minutes.
+
+**How big can inputs be?**
+Inputs are processed address by address, so size is bounded by disk, not memory.
 
 
-## Not supported
+## Helping out
 
-Pathological inputs may be slow; correctness wins.
+A change that ships with a sample case is simple to accept.
 
-## Reporting issues
+## Mail addressing facts
 
-Open an issue with the smallest element that shows the problem.
+Passing a format check does not show that anyone receives mail there. A sender name with a comma inside has to be wrapped in quotes. No header line may run past 998 octets without folding. Capitals before the @ matter on paper and hardly ever in reality. Plus addressing (user+tag) is supported by many providers but not all. Non ASCII mailboxes require SMTPUTF8 along the whole delivery path.
 
-## Reference
-
-CDATA sections and escaped text are equivalent after parsing. Attribute order is not significant, so canonical form needs sorting. External entities can read local files if the parser resolves them (XXE). Namespace prefixes are arbitrary; only the URI identifies the namespace. Whitespace between elements may or may not be significant. An XML declaration's encoding must match the actual bytes.
-
-## Example run
+## Example report
 
 ```
-[WARN] nagat element=1 CDATA sections and escaped text are equivalent after parsing
-[FIXABLE] nagat element=2 attribute order is not significant, so canonical form needs 
-[WARN] nagat element=3 external entities can read local files if the parser resolve
-[OK] nagat element=4 namespace prefixes are arbitrary; only the URI identifies th
-[OK] nagat element=5 whitespace between elements may or may not be significant
-[WARN] nagat element=6 an XML declaration's encoding must match the actual bytes
+qalur <fix> mailbox 1: correct form proves nothing about a real inbox
+qalur <fix> mailbox 2: names containing commas need quotation marks
+qalur <ok> mailbox 3: header rows fold before reaching 998 characters
+qalur <fix> mailbox 4: capitals before @ matter on paper, hardly ever in
+qalur <ok> mailbox 5: the user+label trick works at many hosts, not
+qalur <info> mailbox 6: non ASCII mailboxes depend on SMTPUTF8 the whole way
+qalur <ok> mailbox 7: a format check cannot show that mail gets received
 ```
 
-## How it is tested
+## Quality
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Fixtures in tests/ pair with saved output for every rule, compared byte for byte. Whenever a defect is repaired, another fixture joins them.
 
-## Principles
+## Decisions
 
-Fails closed; options open it up. Stable ordering of results. Unclear input is flagged rather than interpreted.
+Results use the standard stream and notes about failures use the error stream. Flags only, no config file. It starts out stringent, and options relax it.
 
 ## Releases
 
-- No release yet.
+- v0.1.0: the first tag.
